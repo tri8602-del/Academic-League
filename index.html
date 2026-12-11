@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:7px 4px;t
 details .li{flex-wrap:wrap;gap:6px}details .li>span:first-child{flex:1 0 100%}.step input{width:56px}
 .slot{border-top:1px solid #eef;padding:8px 0}.slotHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.slotHead .small{flex:1}.slotHead button{min-height:40px;padding:6px 10px;font-size:14px}.slotHead button:disabled{opacity:.35}.slotRow{margin-top:6px;align-items:center}.slotRow select,.slotRow input{min-height:42px;font-size:14px;padding:6px}
 .todayCard{border:2px solid #ffd24a}.tslot{border-top:1px solid #eef;padding:8px 6px;border-radius:8px}.tslot.now{background:#e7f8ee}.tslot.next{background:#eef4ff}.tsHead{display:flex;gap:8px;align-items:center}.tsRow{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:14px}.tsRow span{flex:1}.tsRow button{min-height:42px;padding:6px 10px;font-size:14px}
-.warn{background:#fff3d6;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
+button:disabled{opacity:.35;cursor:default}button.pri .small,button.ok .small{color:#fff}.tqSec{margin-bottom:10px}.tqSec.off{opacity:.45}.tqH{font-size:14px;font-weight:700;color:#5b6678;margin:0 0 6px}.tqP{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqP button,.tqR button,.tqS button{min-height:54px;font-size:16px}.tqR,.tqS{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqS3{grid-template-columns:1fr 1fr 1fr}.tqS3 button{font-size:14px;padding:8px 4px}.chip.opp,.tqP .opp{background:#7a4cc2;color:#fff}.chip.on.opp{outline:3px solid #1f6feb}.tqSel{outline:3px solid #1f6feb}.warn{background:#fff3d6;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
 .report{background:#fff;border-radius:14px;padding:16px;font-size:14px}.rhead{border-bottom:2px solid #1f3a5f;margin-bottom:10px}.rhead h1{font-size:20px;margin:0}.rhead div{color:#5b6678;font-size:12px}.report h2{font-size:16px;margin:14px 0 6px}.rt{font-size:13px}.rt td{white-space:nowrap}.rt th{background:#eef2f8}
 nav button{font-size:12px}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff;padding:0}main{padding:0;max-width:none}.report{border-radius:0;padding:0}.rt tr{break-inside:avoid}}
@@ -65,13 +65,13 @@ S.team??="V";S.curBy??={V:S.cur||null,JV:null};delete S.cur;S.roster.forEach(p=>
 const TEAMS={V:"Varsity",JV:"JV"};
 const teamRoster=()=>S.roster.filter(p=>p.team===S.team);
 const teamMatches=()=>S.matches.filter(m=>(m.team||"V")===S.team);
-function setTeam(t){S.team=t;draft=null;subPick=null;sel=null;cat=null;tf={step:0};save();render()}
+function setTeam(t){S.team=t;draft=null;subPick=null;tq=tqNew();save();render()}
 const CATS=["Math","ELA/Literature","History/Current Events","Mythology","Science","Sports","Geography","Other"];
 // Older categories are counted under the combined names (saved events are not rewritten).
 const normCat=c=>c==="ELA"||c==="Literature"?"ELA/Literature":c==="History"?"History/Current Events":c;
-let cat=null;
-S.practices??=[];S.schedule??=[]; // practices / event-day schedule (added later; older data simply has none)
-let tab="home",prf=null,rep=null,sel=null,draft=null,subPick=null,tf={step:0},adjOpen=false,pf=null;
+let tq=null; // current toss-up form (see tqNew)
+S.practices??=[];S.schedule??=[];S.dayAtt??={}; // dayAtt = daily attendance (older data has none); practices / event-day schedule (added later; older data simply has none)
+let tab="home",prf=null,rep=null,draft=null,subPick=null,adjOpen=false,pf=null;
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -99,23 +99,32 @@ function lightningByPlayer(rounds){const o={};rounds.forEach(x=>x.players.forEac
 const acc=s=>s&&s.c+s.w?Math.round(s.c/(s.c+s.w)*100):null;
 function seasonStats(excludeId){return pstats(teamMatches().filter(m=>m.id!==excludeId).flatMap(m=>m.events))}
 const CODE_LABEL={usC:"Our correct",usW:"Our wrong",usWoppS:"Our wrong, opp steal",oppC:"Opp correct",oppWusS:"Our steal ✓",oppWusW:"Our steal ✗",oppW:"Opp wrong",none:"No buzz",lC:"⚡ correct",lW:"⚡ incorrect"};
-// outcomes: res c/w applies to pid
-const TOSS=[
- ["usC","✓ Our player correct  +2","ok",{us:2,res:"c",need:1}],
- ["usW","✗ Our player wrong (no steal)","bad",{res:"w"}],
- ["usWoppS","✗ Ours wrong → Opp steal ✓  +1 opp","bad",{them:1,res:"w"}],
- ["oppC","Opponent correct  +2 opp","opp",{them:2}],
- ["oppWusS","Opp wrong → Our steal ✓  +1 us","ok",{us:1,res:"c"}],
- ["oppWusW","Opp wrong → Our steal ✗","bad",{res:"w"}],
- ["oppW","Opp wrong, no steal","opp",{}],
- ["none","No answer","mut",{}]];
-// Lightning is team-only: no player credit, counted per round as x/5 with that round's 4 players.
-const LIGHT=[["lC","✓ Correct  +2","ok",{us:2}],["lW","✗ Wrong / no answer","bad",{}]];
-function record(code){const m=M();const lightning=m.q>15;const o=(lightning?LIGHT:TOSS).find(x=>x[0]===code)[3];
-  if(o.need&&!sel){alert("Tap the player who answered first.");return}
-  m.events.push({round:m.round,q:m.q,code,cat:lightning?null:cat,pid:o.res&&!lightning?sel:null,res:o.res||null,us:o.us||0,them:o.them||0});
-  sel=null;cat=null;tf={step:0};m.q++;if(m.q>20){if(m.round===1){m.stage="sub"}else{m.stage="done";m.done=true}}save();render()}
-function undo(){const m=M();const e=m.events.pop();if(!e)return;tf={step:0};if(e.code==="adj"){save();render();return}m.round=e.round;m.q=e.q>15?16:e.q;m.stage="live";if(e.q<=15&&m.lightLineups)m.lightLineups[e.round-1]=null;m.done=false;sel=null;save();render()}
+// ---- toss-up scoring: one screen per question (tq = the form). First buzz correct = 2. A steal is 1 (conference) or 2 (buzz in).
+// Each saved toss-up is one event with a code, so stats and older matches work the same:
+// usC / usW (ours first) · usWoppS (opp steal correct) · oppC / oppW (theirs first) · oppWusS / oppWusW (our steal ✓/✗) · none.
+// e.st = "conf"|"buzz" for steals; e.f = the form (so Undo reopens it for editing).
+function tqNew(){return {cat:null,who:null,pid:null,res:null,sp:null,spid:null,sres:null}}
+tq=tqNew();
+const stPts=t=>t==="buzz"?2:1;
+function tqWho(w,id){tq={...tq,who:w,pid:id||null,res:null,sp:null,spid:null,sres:null};render()}
+function tqRes(r){tq.res=r;tq.sp=null;tq.spid=null;tq.sres=null;render()}
+function tqSp(t){tq.sp=t;tq.spid=null;tq.sres=null;render()}
+function tqSres(r){tq.sres=r;render()}
+function tqComplete(t){if(t.who==="none")return true;if(!t.who||(t.who==="us"&&!t.pid)||!t.res)return false;if(t.res==="c")return true;if(t.sp==="none")return true;if(!t.sp||!t.sres)return false;return !(t.who==="opp"&&t.sp==="buzz"&&!t.spid)}
+// -> {code,us,them,pid,res,st}
+function tqResult(t){const base={pid:null,res:null,us:0,them:0,st:null};
+ if(t.who==="none")return {code:"none",...base};
+ if(t.who==="us"){if(t.res==="c")return {code:"usC",...base,pid:t.pid,res:"c",us:2};
+  const b={...base,pid:t.pid,res:"w"};if(t.sp==="none"||!t.sp)return {code:"usW",...b};
+  return t.sres==="c"?{code:"usWoppS",...b,them:stPts(t.sp),st:t.sp}:{code:"usW",...b,st:t.sp}}
+ if(t.res==="c")return {code:"oppC",...base,them:2};
+ if(t.sp==="none"||!t.sp)return {code:"oppW",...base};
+ const pid=t.sp==="buzz"?t.spid:null;
+ return t.sres==="c"?{code:"oppWusS",...base,pid,res:"c",us:stPts(t.sp),st:t.sp}:{code:"oppWusW",...base,pid,res:"w",st:t.sp}}
+function saveToss(){const m=M();if(!tqComplete(tq))return alert("Finish this question first.");
+ const r=tqResult(tq);m.events.push({round:m.round,q:m.q,code:r.code,cat:tq.cat,pid:r.pid,res:r.res,us:r.us,them:r.them,...(r.st?{st:r.st}:{}),f:{...tq}});
+ tq=tqNew();m.q++;if(m.q>20){if(m.round===1){m.stage="sub"}else{m.stage="done";m.done=true}}save();render()}
+function undo(){const m=M();const e=m.events.pop();if(!e)return;tq=e.f&&e.q<=15?{...tqNew(),...e.f}:tqNew();if(e.code==="adj"){save();render();return}m.round=e.round;m.q=e.q>15?16:e.q;m.stage="live";if(e.q<=15&&m.lightLineups)m.lightLineups[e.round-1]=null;m.done=false;save();render()}
 // ---- views ----
 function vRoster(){return `<div class="card"><h2>${TEAMS[S.team]} roster (${teamRoster().length})</h2>
  ${teamRoster().map(p=>`<div class="li"><span>${esc(p.name)}</span><select class="gradeSel" aria-label="Grade" onchange="setGrade('${p.id}',this.value)">${gradeOpts(p.grade)}</select><button onclick="moveTeam('${p.id}')">→ ${S.team==="V"?"JV":"Varsity"}</button><button onclick="ren('${p.id}')">Edit</button><button class="bad" onclick="del('${p.id}')">Remove</button></div>`).join("")||`<p class="small">No students yet.</p><button class="pri full" onclick="loadTcal()">Load 2026-27 TCAL ${TEAMS[S.team]} roster</button>`}
@@ -135,25 +144,43 @@ const gradeOf=id=>+(S.roster.find(p=>p.id===id)?.grade)||0;
 function ren(id){const p=S.roster.find(x=>x.id===id);const v=prompt("Name",p.name);if(v&&v.trim()){p.name=v.trim();save();render()}}
 function del(id){if(confirm(`Remove ${nm(id)} from the roster? (Past stats are kept.)`)){S.roster=S.roster.filter(p=>p.id!==id);save();render()}}
 function vMatch(){const m=M();
- if(m&&!m.done){if(m.stage==="sub")return vSub(m);return vLive(m)}
+ if(m&&!m.done){if(m.stage==="lineup")return vLineup(m);if(m.stage==="sub")return vSub(m);return vLive(m)}
  if(pf)return vPast();
- draft??={opp:"",date:new Date().toLocaleDateString("en-CA"),travel:[],start:[],att:{}};draft.att??={};
- const step=draft.travel.length===8;
- return `<button class="full" style="margin-bottom:12px;background:#fff3d6" onclick="openPast()">＋ Add a past match (enter results after the fact)</button><div class="card"><h2>New match</h2><input id="opp" placeholder="Opponent" value="${esc(draft.opp)}" oninput="draft.opp=this.value"><div style="height:8px"></div><input id="dt" type="date" value="${draft.date}" oninput="draft.date=this.value"></div>
- <div class="card"><h2>Attendance <span class="small">(${teamRoster().filter(p=>draft.att[p.id]!=="A").length} present)</span></h2><p class="small">Everyone starts Present. Tap to mark Absent – absent students can't be picked for the room.</p>${teamRoster().map(p=>`<div class="li"><span>${esc(p.name)}</span>${attBtns(draft.att[p.id]||"P",`setDraftAtt('${p.id}',X)`)}</div>`).join("")}</div>
- <div class="card"><h2>Travel 8 <span class="small">(${draft.travel.length}/8 in the room)</span></h2><div class="chips">${teamRoster().filter(p=>draft.att[p.id]!=="A").map(p=>{const on=draft.travel.includes(p.id);return `<button class="chip ${on?"on":""} ${!on&&step?"lock":""}" onclick="tg('travel','${p.id}',8)">${esc(p.name)}</button>`}).join("")||'<p class="small">Add students on the Roster tab first.</p>'}</div></div>
- ${step?`<div class="card"><h2>Starting 4 <span class="small">(${draft.start.length}/4)</span></h2><div class="chips">${draft.travel.map(id=>{const on=draft.start.includes(id);return `<button class="chip ${on?"on":""} ${!on&&draft.start.length===4?"lock":""}" onclick="tg('start','${id}',4)">${esc(nm(id))}</button>`}).join("")}</div></div>`:""}
+ draft??={opp:"",date:todayKey(),out:[]};draft.out??=[];
+ const ros=teamRoster(),pres=presentIds(draft.date,S.team),over=pres.length>ROOM_N,need=Math.max(0,pres.length-ROOM_N),rec=dayAtt(draft.date,S.team),outN=draft.out.length;
+ return `<button class="full" style="margin-bottom:12px;background:#fff3d6" onclick="openPast()">＋ Add a past match (enter results after the fact)</button><div class="card"><h2>New match</h2><input id="opp" placeholder="Opponent" value="${esc(draft.opp)}" oninput="draft.opp=this.value"><div style="height:8px"></div><input id="dt" type="date" value="${draft.date}" onchange="draft.date=this.value||todayKey();draft.out=[];render()"></div>
+ <div class="card"><h2>${TEAMS[S.team]} attendance – ${esc(fmtDate(draft.date))} <span class="small">(${pres.length} present)</span></h2><p class="small">Take it once for the whole day – every match today uses it. Everyone starts Present. Tap Absent for anyone who isn't here.${rec.taken?"":" (Not confirmed yet – tap the green button when it's right.)"}</p>${ros.map(p=>`<div class="li"><span>${esc(p.name)}</span>${attBtns(rec.att[p.id]||"P",`setDayAtt('${p.id}',X)`)}</div>`).join("")||'<p class="small">Add students on the Roster tab first.</p>'}${rec.taken?`<p class="small" style="margin:8px 0 0">✅ Attendance saved for ${esc(fmtDate(draft.date))}.</p>`:`<button class="ok full" style="margin-top:8px" onclick="confirmDayAtt()">✔ Attendance is right</button>`}</div>
+ <div class="card"><h2>Who's in the room?</h2>${!pres.length?'<p class="small">No one is marked present yet.</p>':!over?`<p style="margin:0"><b>${pres.length} present</b> – ${pres.length===1?"they are":"everyone is"} in the room. Nothing to pick.</p>`:`<p class="small">${pres.length} present, but only ${ROOM_N} can be in the room. Tap the ${need} who <b>sit out</b> this match (they stay marked Present for the day).</p><div class="chips">${pres.map(id=>{const on=draft.out.includes(id);return `<button class="chip ${on?"on":""}" onclick="tgOut('${id}')">${on?"🪑 ":""}${esc(nm(id))}${on?" (sits out)":""}</button>`}).join("")}</div><p class="${outN===need?"small":"warn"}" style="margin-top:8px">Sitting out: ${outN} of ${need} · In the room: ${pres.length-outN}${outN===need?" ✓":` (should be ${ROOM_N})`}</p>`}</div>
  <button class="pri full" onclick="startMatch()">Start match</button>`}
 // Attendance per match: m.attendance = {studentId:"P"|"A"}. Older matches have none: the in-room 8 count as present, others unmarked.
 const attBtns=(v,fn)=>`<span class="att"><button class="${v==="P"?"ok":""}" onclick="${fn.replace("X","'P'")}">Present</button><button class="${v==="A"?"bad":""}" onclick="${fn.replace("X","'A'")}">Absent</button></span>`;
-function setDraftAtt(id,v){draft.att[id]=v;if(v==="A"){draft.travel=draft.travel.filter(x=>x!==id);draft.start=draft.start.filter(x=>x!==id)}render()}
+// ---- Daily attendance: S.dayAtt[date][team] = {taken, att:{studentId:"P"|"A"}}. Taken once per team per day; every match that day uses it.
+const ROOM_N=8;
+function dayAtt(date,t){const r=S.dayAtt[date]?.[t];if(r)return r;const m=S.matches.filter(x=>(x.team||"V")===t&&x.date===date&&x.attendance&&!x.past).pop();return m?{taken:true,att:{...m.attendance}}:{taken:false,att:{}}}
+function dayEdit(date,t){S.dayAtt[date]??={};return S.dayAtt[date][t]??=dayAtt(date,t)}
+const presentIds=(date,t)=>{const r=dayAtt(date,t);return S.roster.filter(p=>p.team===t&&r.att[p.id]!=="A").map(p=>p.id)};
+function setDayAtt(id,v){const r=dayEdit(draft.date,S.team);r.att[id]=v;r.taken=true;if(v==="A")draft.out=draft.out.filter(x=>x!==id);save();render()}
+function confirmDayAtt(){dayEdit(draft.date,S.team).taken=true;save();render()}
+function tgOut(id){const i=draft.out.indexOf(id);if(i>=0)draft.out.splice(i,1);else draft.out.push(id);render()}
 function attOf(m,id){const a=m.attendance?.[id];if(a)return a;return m.travel.includes(id)?"P":null}
 function setMatchAtt(mid,id,v){const m=S.matches.find(x=>x.id===mid);if(v==="A"&&m.travel.includes(id))return alert(`${nm(id)} was in the room for this match, so they can't be marked absent.`);m.attendance??={};m.attendance[id]=v;if(m.pastForm)m.pastForm.att[id]=v;save();render()}
 function attTable(){const ms=teamMatches(),n=ms.length;if(!n)return "";const rows=teamRoster().map(p=>{const att=ms.filter(m=>attOf(m,p.id)==="P").length,ab=ms.filter(m=>attOf(m,p.id)==="A").length;return `<tr><td>${esc(p.name)}</td><td><b>${att}/${n}</b></td><td>${ab||""}</td></tr>`}).join("");
  return `<div class="card"><h2>Attendance – season</h2><p class="small">Matches attended out of ${TEAMS[S.team]} matches. Absences don't affect accuracy.</p><table><tr><th>Player</th><th>Attended</th><th>Absent</th></tr>${rows}</table></div>`}
-function tg(k,id,max){const a=draft[k];const i=a.indexOf(id);if(i>=0){a.splice(i,1);if(k==="travel")draft.start=draft.start.filter(x=>x!==id)}else if(a.length<max)a.push(id);render()}
-function startMatch(){if(!draft.opp.trim())return alert("Enter the opponent.");if(draft.travel.length!==8&&!confirm(`Only ${draft.travel.length} in the room selected. Continue?`))return;if(draft.start.length!==4)return alert("Pick the starting 4.");
- const attendance={};teamRoster().forEach(p=>attendance[p.id]=draft.att[p.id]||"P");const m={id:uid(),opp:draft.opp.trim(),date:draft.date,attendance,travel:[...draft.travel],lineups:[[...draft.start],[]],round:1,q:1,stage:"live",events:[],done:false};m.team=S.team;S.matches.push(m);S.curBy[S.team]=m.id;draft=null;save();render()}
+function startMatch(){if(!draft.opp.trim())return alert("Enter the opponent.");
+ const pres=presentIds(draft.date,S.team);if(!pres.length)return alert("No one is marked present. Take attendance first.");
+ const out=pres.length>ROOM_N?draft.out.filter(id=>pres.includes(id)):[],room=pres.filter(id=>!out.includes(id));
+ if(pres.length>ROOM_N&&room.length!==ROOM_N&&!confirm(`${room.length} in the room selected (usually ${ROOM_N}). Continue?`))return;
+ const rec=dayEdit(draft.date,S.team);rec.taken=true;const attendance={};teamRoster().forEach(p=>attendance[p.id]=rec.att[p.id]||"P");
+ const m={id:uid(),opp:draft.opp.trim(),date:draft.date,attendance,travel:room,sitOut:out,lineups:[[],[]],round:1,q:1,stage:"lineup",events:[],done:false};m.team=S.team;S.matches.push(m);S.curBy[S.team]=m.id;draft=null;subPick=null;save();render()}
+// Round 1 lineup: coach picks the 4 competing from those in the room (the hint is only a suggestion).
+function vLineup(m){const need=Math.min(4,m.travel.length);subPick??=[];const sug=suggestion(m);
+ return `<div class="score"><div>Us<b>0</b></div><div>${esc(m.opp)}<b>0</b></div></div><div class="qbar">Round 1 · Who is competing?</div>
+ <div class="card"><h2>Round 1 lineup <span class="small">(${subPick.length}/${need})</span></h2><p class="small">Pick the ${need} students competing in the toss-ups. ${m.travel.length} in the room.${m.sitOut?.length?` Sitting out: ${m.sitOut.map(id=>esc(nm(id))).join(", ")}.`:""}</p>
+ <div class="chips">${m.travel.map(id=>{const on=subPick.includes(id);return `<button class="chip ${on?"on":""} ${!on&&subPick.length>=need?"lock":""}" onclick="tgSub('${id}')">${on?"☑ ":""}${esc(nm(id))}${sug.includes(id)?' <span class="small">★</span>':""}</button>`}).join("")}</div>
+ <p class="small" style="margin-top:8px">★ = hint from the season ranking. You choose.</p><div class="row"><button onclick="subPick=[...suggestion(M())];render()">Use suggestion</button><button onclick="subPick=[];render()">Clear</button></div></div>
+ <button class="pri full" onclick="startR1()">Start Round 1 (${subPick.length}/${need})</button><div style="height:8px"></div><button class="full" onclick="cancelNewMatch()">← Back (cancel this match)</button>`}
+function startR1(){const m=M(),need=Math.min(4,m.travel.length);if(subPick.length!==need)return alert(`Pick ${need} players for Round 1.`);m.lineups[0]=[...subPick];m.stage="live";subPick=null;save();render()}
+function cancelNewMatch(){const m=M();if(!confirm("Cancel this match and go back to setup? Nothing has been scored."))return;S.matches=S.matches.filter(x=>x.id!==m.id);S.curBy[S.team]=null;subPick=null;save();render()}
 // Lightning: all in-room players may play. At Q16 the coach confirms who is in (default: all in the room).
 let lightPick=null;
 function vLightPick(m){lightPick??=[...(m.lightLineups?.[m.round-1]||m.travel)];const t=totals(m);
@@ -163,25 +190,20 @@ function vLightPick(m){lightPick??=[...(m.lightLineups?.[m.round-1]||m.travel)];
  <button class="pri full" onclick="setLight()">Start lightning (${lightPick.length} players)</button><div style="height:8px"></div><button class="full" onclick="lightPick=null;undo()">↶ Undo last question</button>`}
 function tgLight(id){const i=lightPick.indexOf(id);if(i>=0)lightPick.splice(i,1);else lightPick.push(id);render()}
 function setLight(){if(!lightPick.length)return alert("Pick at least one player.");const m=M();m.lightLineups??=[null,null];m.lightLineups[m.round-1]=[...lightPick];m.lightEdit=false;lightPick=null;save();render()}
-// ---- toss-up step flow: Buzz/No buzz -> Our kid/Opponent -> Correct/Incorrect -> Steal/No steal -> steal result.
-// Each path ends in one of the TOSS outcome codes, so stats and older matches work the same.
-function tfSet(k,v){tf[k]=v;tf.step++;
- if(k==="buzz"&&v==="no")return record("none");
- if(k==="buzz"){tf.step=1;return render()}
- if(k==="res"&&v==="c")return record(tf.who==="us"?"usC":"oppC");
- if(k==="steal"&&v==="no")return record(tf.who==="us"?"usW":"oppW");
- render()}
-function tfBack(){if(tf.step<=3){if(tf.step<=1)tf={step:0};else{tf={step:1,buzz:"yes"}};sel=null;return render()}tf.step--;delete tf[tf.step===3?"res":"steal"];render()}
-function stealResult(ok){const us=tf.who==="us";record(us?(ok?"usWoppS":"usW"):(ok?"oppWusS":"oppWusW"))}
-function vToss(m,lu){const big='style="min-height:84px;font-size:20px"';const crumbs=[tf.buzz&&"Buzz",tf.who==="opp"&&"Other team",tf.who==="us"&&sel&&esc(nm(tf.pid||sel)),tf.res&&(tf.res==="c"?"Correct":"Incorrect"),tf.steal&&"Steal"].filter(Boolean).join(" → ");
- let body;
- if(tf.step===0)body=`<div class="grid2"><button class="pri" ${big} onclick="tfSet('buzz','yes')">🔔 Buzz</button><button class="mut" ${big} onclick="tfSet('buzz','no')">No buzz</button></div>`;
- else if(tf.step===1)body=`<div class="small" style="margin-bottom:6px">Who buzzed?</div><div class="chips">${lu.map(id=>`<button class="chip" style="min-height:72px;font-size:19px" onclick="sel='${id}';tf.who='us';tf.pid='${id}';tf.step=3;render()">${esc(nm(id))}</button>`).join("")}</div><button class="opp full" style="min-height:72px;font-size:19px;margin-top:8px" onclick="sel=null;tf.who='opp';tf.step=3;render()">Other team</button>`;
- else if(tf.step===2)body=`<div class="small" style="margin-bottom:6px">Which player buzzed?</div><div class="chips">${lu.map(id=>`<button class="chip" style="min-height:64px" onclick="sel='${id}';tf.pid='${id}';tf.step=3;render()">${esc(nm(id))}</button>`).join("")}</div>`;
- else if(tf.step===3)body=`<div class="grid2"><button class="ok" ${big} onclick="tfSet('res','c')">✓ Correct${tf.who==="us"?" +2":" +2 opp"}</button><button class="bad" ${big} onclick="tfSet('res','w')">✗ Incorrect</button></div>`;
- else if(tf.step===4)body=`<div class="small" style="margin-bottom:6px">${tf.who==="us"?"Does the opponent steal?":"Do we steal?"}</div><div class="grid2"><button class="${tf.who==="us"?"opp":"ok"}" ${big} onclick="tfSet('steal','yes')">Steal</button><button class="mut" ${big} onclick="tfSet('steal','no')">No steal</button></div>`;
- else body=(tf.who==="opp"?`<div class="small" style="margin-bottom:6px">Our steal – who? (optional)</div><div class="chips" style="margin-bottom:8px">${lu.map(id=>`<button class="chip ${sel===id?"on":""}" onclick="sel=sel==='${id}'?null:'${id}';render()">${esc(nm(id))}</button>`).join("")}</div>`:"")+`<div class="grid2"><button class="ok" ${big} onclick="stealResult(true)">✓ Steal correct${tf.who==="us"?" +1 opp":" +1"}</button><button class="bad" ${big} onclick="stealResult(false)">✗ Steal incorrect</button></div>`;
- return `<div class="card"><div class="small" style="margin-bottom:8px;min-height:18px">${crumbs||"Toss-up: did anyone buzz?"}${tf.step?` · <a href="#" onclick="tfBack();return false">← back</a>`:""}</div>${body}</div>`}
+function vToss(m,lu){const t=tq,ok=tqComplete(t),r=ok?tqResult(t):null;
+ const who=t.who,noBuzz=who==="none",first=who==="us"||who==="opp",miss=first&&t.res==="w",stealTeam=who==="us"?"Opponents":"Our team",ours=who==="opp";
+ const pbtn=(id,on,fn)=>`<button class="chip ${on?"on":""}" onclick="${fn}('${id}')">${on?"✔ ":""}${esc(nm(id))}</button>`;
+ const preview=!ok?"Finish the question above":noBuzz?"Nobody buzzed – no points":`${r.us?`Us +${r.us}`:""}${r.us&&r.them?" · ":""}${r.them?`Opponents +${r.them}`:""}${!r.us&&!r.them?"No points":""}`;
+ return `<div class="card"><div class="tqSec"><p class="tqH">Category (optional)</p><div class="cats">${CATS.map(c=>`<button class="${t.cat===c?"on":""}" onclick="tq.cat=tq.cat==='${c}'?null:'${c}';render()">${c}</button>`).join("")}</div></div>
+ <div class="tqSec"><p class="tqH">Who buzzed?</p><div class="tqP">${lu.map(id=>`<button class="chip ${who==="us"&&t.pid===id?"on":""}" onclick="tqWho('us','${id}')">${esc(nm(id))}</button>`).join("")}<button class="opp ${who==="opp"?"tqSel":""}" onclick="tqWho('opp')">Opponents</button><button class="mut ${noBuzz?"tqSel":""}" onclick="tqWho('none')">Nobody</button></div></div>
+ <div class="tqSec ${first?"":"off"}"><p class="tqH">${who==="opp"?"Opponents' answer":who==="us"?"Our answer":"Answer"}</p><div class="tqR"><button class="ok ${t.res==="c"?"tqSel":""}" ${first?"":"disabled"} onclick="tqRes('c')">✓ Correct +2</button><button class="bad ${t.res==="w"?"tqSel":""}" ${first?"":"disabled"} onclick="tqRes('w')">✗ Incorrect</button></div></div>
+ <div class="tqSec ${miss?"":"off"}"><p class="tqH">${miss?`${stealTeam} steal`:"Steal (after an incorrect answer)"}</p>
+  <div class="tqS tqS3"><button class="${t.sp==="conf"?"pri tqSel":""}" ${miss?"":"disabled"} onclick="tqSp('conf')">Conference<br><span class="small">1 pt</span></button><button class="${t.sp==="buzz"?"pri tqSel":""}" ${miss?"":"disabled"} onclick="tqSp('buzz')">Buzz in<br><span class="small">2 pts</span></button><button class="${t.sp==="none"?"mut tqSel":""}" ${miss?"":"disabled"} onclick="tqSp('none')">No steal</button></div>
+  ${miss&&ours&&t.sp==="buzz"?`<p class="tqH" style="margin-top:8px">Which of our players buzzed in?</p><div class="tqP">${lu.map(id=>pbtn(id,t.spid===id,"tqSpid")).join("")}</div>`:""}
+  <div class="tqR" style="margin-top:8px"><button class="ok ${t.sres==="c"?"tqSel":""}" ${miss&&(t.sp==="conf"||t.sp==="buzz")?"":"disabled"} onclick="tqSres('c')">✓ Correct${t.sp?` +${stPts(t.sp)}`:""}</button><button class="bad ${t.sres==="w"?"tqSel":""}" ${miss&&(t.sp==="conf"||t.sp==="buzz")?"":"disabled"} onclick="tqSres('w')">✗ Incorrect</button></div></div>
+ <div class="small" style="text-align:center;margin:4px 0 8px"><b>${preview}</b></div>
+ <button class="pri full" style="min-height:62px;font-size:19px" ${ok?"":"disabled"} onclick="saveToss()">Save &amp; next toss-up ▶</button></div>`}
+function tqSpid(id){tq.spid=id;render()}
 // ---- lightning: all 5 listed. Answer / Pass / ✓ / ✗ per question; passed ones can be answered later. 1 point each.
 function lEv(m,q){return m.events.find(e=>e.round===m.round&&e.q===q&&e.code!=="adj")}
 function lState(m,q){return m.lstate?.[m.round]?.[q]}
@@ -208,11 +230,10 @@ function applyAdj(mid){const n=parseInt($("#adjPts").value,10);if(!n)return aler
  m.events.push({round:m.round,q:0,code:"adj",cat:null,pid:null,res:null,us:us?n:0,them:us?0:n,note:$("#adjNote").value.trim(),...(mid?{fix:Date.now()}:{})});adjOpen=false;save();render()}
 function vLive(m){if(m.q>15&&(!m.lightLineups?.[m.round-1]||m.lightEdit))return vLightPick(m);const t=totals(m);const lightning=m.q>15;const lu=lightning?m.lightLineups[m.round-1]:m.lineups[m.round-1];
  return `<div class="score"><div>Us<b>${t.us}</b></div><div>${esc(m.opp)}<b>${t.them}</b></div></div>
- <div class="qbar">Round ${m.round} of 2 · ${lightning?"⚡ Lightning Q16–20 (2 pts each)":`Q${m.q} of 20 · Toss-up (2 pts / steal 1)`}</div>
- ${lightning?"":`<div class="card"><div class="small" style="margin-bottom:6px">Category (optional)</div><div class="cats">${CATS.map(c=>`<button class="${cat===c?"on":""}" onclick="cat=cat==='${c}'?null:'${c}';render()">${c}</button>`).join("")}</div></div>`}
+ <div class="qbar">Round ${m.round} of 2 · ${lightning?"⚡ Lightning Q16–20 (2 pts each)":`Q${m.q} of 20 · Toss-up (2 pts · steal 1 conference / 2 buzz in)`}</div>
  ${lightning?vLightning(m,lu):vToss(m,lu)}
  <div class="row" style="margin-top:12px"><button onclick="undo()">↶ Undo last</button><button onclick="adjOpen=adjOpen===true?false:true;render()">± Adjust score</button><button class="mut" onclick="if(confirm('End this match now?')){M().done=true;M().stage='done';save();tab='stats';render()}">End match</button></div>
- ${vAdj()}<div class="card" style="margin-top:12px"><div class="log">${m.events.slice().reverse().map(e=>e.code==="adj"?`R${e.round} ± adjust: us ${e.us>=0?"+":""}${e.us} / opp ${e.them>=0?"+":""}${e.them}${e.note?" – "+esc(e.note):""}`:`R${e.round} Q${e.q}: ${CODE_LABEL[e.code]||e.code}${e.cat?" ["+esc(normCat(e.cat))+"]":""}${e.pid?" – "+esc(nm(e.pid)):""} (+${e.us}/+${e.them})`).join("<br>")||"No questions yet."}</div></div>`}
+ ${vAdj()}<div class="card" style="margin-top:12px"><div class="log">${m.events.slice().reverse().map(e=>e.code==="adj"?`R${e.round} ± adjust: us ${e.us>=0?"+":""}${e.us} / opp ${e.them>=0?"+":""}${e.them}${e.note?" – "+esc(e.note):""}`:`R${e.round} Q${e.q}: ${CODE_LABEL[e.code]||e.code}${e.st?(e.st==="buzz"?" (buzz in)":" (conference)"):""}${e.cat?" ["+esc(normCat(e.cat))+"]":""}${e.pid?" – "+esc(nm(e.pid)):""} (+${e.us}/+${e.them})`).join("<br>")||"No questions yet."}</div></div>`}
 // Rounds a player actually played (each match has 2; round 2 only once it has a lineup).
 function roundsPlayed(ms){const o={};ms.forEach(m=>[0,1].forEach(r=>{if(r===1&&!(m.round===2||m.done))return;(m.lineups?.[r]||[]).forEach(id=>o[id]=(o[id]||0)+1)}));return o}
 function avgPerRound(ms){const st=pstats(ms.flatMap(m=>m.events)),rp=roundsPlayed(ms),o={};Object.keys(rp).forEach(id=>o[id]=(st[id]?.pts||0)/rp[id]);return o}
@@ -224,19 +245,19 @@ function suggestion(m){const ms0=pstats(m.events.filter(e=>e.round===1)),ss0=sea
  return rankSort(m.travel,id=>rankKey(ms0[id],ss0[id],av[id],id)).slice(0,4)}
 function vSub(m){const cpl=catStats(teamMatches().flatMap(x=>x.events)).pl,ms=pstats(m.events.filter(e=>e.round===1)),ss=seasonStats(m.id),avS=avgPerRound(teamMatches().filter(x=>x.id!==m.id)),sug=suggestion(m);subPick??=[...m.lineups[0]];const t=totals(m);
  return `<div class="score"><div>Us<b>${t.us}</b></div><div>${esc(m.opp)}<b>${t.them}</b></div></div>
- <div class="card" style="margin-top:12px"><h2>Between rounds – subs</h2><p class="small">Suggested 4 use Round 1 stats. ${RANK_TEXT} (★ = best categories this season.) Lightning R1: <b>${lightningRounds([m]).find(x=>x.round===1)?.correct??"–"}/5</b> (team). </p><p style="margin:6px 0 10px;font-weight:700">Tap any player to put them in or out. IN/OUT tags are only hints – you choose the 4.</p>
+ <div class="card" style="margin-top:12px"><h2>Round 2 lineup <span class="small">(pick ${Math.min(4,m.travel.length)} of the ${m.travel.length} in the room)</span></h2><p class="small">Suggested 4 use Round 1 stats. ${RANK_TEXT} (★ = best categories this season.) Lightning R1: <b>${lightningRounds([m]).find(x=>x.round===1)?.correct??"–"}/5</b> (team). </p><p style="margin:6px 0 10px;font-weight:700">Tap the ${Math.min(4,m.travel.length)} students competing in Round 2. IN/OUT tags are only hints – you choose.</p>
  <table><tr><th>Player</th><th>✓</th><th>Wrong buzzes</th><th>Pts</th><th>Acc</th><th>Avg/rd (season)</th><th>Hint</th></tr>
  ${m.travel.map(id=>{const s=ms[id]||{c:0,w:0,pts:0},se=ss[id];const on=subPick.includes(id),was=m.lineups[0].includes(id);return `<tr onclick="tgSub('${id}')" style="background:${on?"#e3eeff":""}"><td><b>${on?"☑":"☐"} ${esc(nm(id))}</b>${was?' <span class="small">(R1)</span>':""}${bestCats(cpl[id]).length?`<div class="small">★ ${bestCats(cpl[id]).join(", ")}</div>`:""}</td><td>${s.c}</td><td>${s.w}${s.c+s.w?` <span class="small">(${Math.round(buzzRate(s)*100)}%)</span>`:""}</td><td>${s.pts}</td><td>${acc(s)??"–"}${acc(s)!=null?"%":""}</td><td class="small">${avS[id]!=null?avS[id].toFixed(1):"–"}</td><td>${sug.includes(id)?'<span class="tag tin">IN</span>':'<span class="tag tout">OUT</span>'}</td></tr>`}).join("")}</table>
  <div class="row" style="margin-top:12px"><button onclick="subPick=[...suggestion(M())];render()">Use suggestion</button><button onclick="subPick=[...M().lineups[0]];render()">Keep same 4</button></div></div>
- <button class="pri full" onclick="startR2()">Start Round 2 (${subPick.length}/4)</button><div style="height:8px"></div><button class="full" onclick="undo()">↶ Undo last question</button>`}
-function tgSub(id){const i=subPick.indexOf(id);if(i>=0)subPick.splice(i,1);else if(subPick.length<4)subPick.push(id);else return alert("4 players are already in. Tap someone to take them out first.");render()}
-function startR2(){if(subPick.length!==4)return alert("Pick 4 players.");const m=M();m.lineups[1]=[...subPick];m.round=2;m.q=1;m.stage="live";subPick=null;save();render()}
+ <button class="pri full" onclick="startR2()">Start Round 2 (${subPick.length}/${Math.min(4,m.travel.length)})</button><div style="height:8px"></div><button class="full" onclick="undo()">↶ Undo last question</button>`}
+function tgSub(id){const i=subPick.indexOf(id);if(i>=0)subPick.splice(i,1);else if(subPick.length<Math.min(4,M().travel.length))subPick.push(id);else return alert("The lineup is full. Tap someone to take them out first.");render()}
+function startR2(){const m=M(),need=Math.min(4,m.travel.length);if(subPick.length!==need)return alert(`Pick ${need} players for Round 2.`);m.lineups[1]=[...subPick];m.round=2;m.q=1;m.stage="live";subPick=null;save();render()}
 // Players listed best first (same ranking as the sub suggestion). Avg/rd = points / rounds played in these matches.
 function statTable(st,ms,season){const av=avgPerRound(ms||[]),rp=roundsPlayed(ms||[]);const sr=season?seasonRank(S.team):null;const ids=season?sr.order.filter(id=>st[id]).concat(Object.keys(st).filter(id=>!sr.order.includes(id))):rankSort(Object.keys(st),id=>rankKey(st[id],null,av[id],id));return ids.length?`<table><tr><th>Player</th><th>✓</th><th>Wrong buzzes</th><th>Pts</th><th>Acc</th><th>Avg/rd</th></tr>${ids.map(id=>`<tr><td>${esc(nm(id))}</td><td>${st[id].c}</td><td>${st[id].w}</td><td>${st[id].pts}</td><td>${acc(st[id])??"–"}%</td><td>${av[id]!=null?av[id].toFixed(1):"–"}<span class="small"> (${rp[id]||0})</span></td></tr>`).join("")}</table>`:'<p class="small">No player answers yet.</p>'}
 function lightningTable(){const lr=lightningRounds(teamMatches()),by=lightningByPlayer(lr),all=lr.length?lr.reduce((a,x)=>a+x.correct,0)/lr.length:null;const ids=Object.keys(by).sort((a,b)=>by[b].sum/by[b].n-by[a].sum/by[a].n);
  return `<div class="card"><h2>Lightning lineups</h2><p class="small">Average lightning correct (out of 5) in rounds each player was in. Team average: ${all==null?"–":all.toFixed(1)} over ${lr.length} round${lr.length===1?"":"s"}.</p>${ids.length?`<table><tr><th>Player</th><th>Rounds in</th><th>Avg /5</th></tr>${ids.map(id=>`<tr><td>${esc(nm(id))}</td><td>${by[id].n}</td><td><b>${(by[id].sum/by[id].n).toFixed(1)}</b></td></tr>`).join("")}</table>`:'<p class="small">No complete lightning rounds yet.</p>'}</div>`}
 function vStats(){return `<div class="card"><h2>${TEAMS[S.team]} season totals (toss-ups &amp; steals)</h2><p class="small">${BLEND_TEXT} Avg/rd = points ÷ rounds played (shown in brackets).</p>${statTable(pstats(teamMatches().flatMap(m=>m.events)),teamMatches(),true)}</div>`+`<div class="card"><h2>Categories – season</h2>${catTable(teamMatches().flatMap(m=>m.events))}</div>`+lightningTable()+attTable()+
- teamMatches().slice().reverse().map(m=>{const t=totals(m);return `<div class="card"><h2>vs ${esc(m.opp)} <span class="small">${esc(m.date)} · ${m.past?"entered after":m.done?"final":"in progress"}</span></h2>${m.past?`<button style="min-height:40px;font-size:14px;margin-bottom:6px" onclick="openPast('${m.id}')">✎ Edit match</button>`:m.done?`<button style="min-height:40px;font-size:14px;margin-bottom:6px" onclick="adjOpen=adjOpen==='${m.id}'?false:'${m.id}';render()">✎ Edit score</button>`:""}<div class="qbar">${t.us} – ${t.them}</div>${!m.past&&m.done?vAdj(m.id)+fixList(m):""}<p class="small">${lightningRounds([m]).map(x=>`Lightning R${x.round}: <b>${x.correct}/5</b> (${x.players.map(id=>esc(nm(id))).join(", ")})`).join("<br>")||"No complete lightning rounds."}</p>${statTable(pstats(m.events),[m])}<details style="margin-top:8px"><summary class="small">Categories this match</summary>${catTable(m.events)}</details><details style="margin-top:8px"><summary class="small">Attendance (${teamRoster().filter(p=>attOf(m,p.id)==="P").length} present) – tap to edit</summary>${teamRoster().map(p=>`<div class="li"><span>${esc(p.name)}${m.travel.includes(p.id)?' <span class="small">(in room)</span>':""}</span>${attBtns(attOf(m,p.id),`setMatchAtt('${m.id}','${p.id}',X)`)}</div>`).join("")}</details><button class="bad" style="min-height:40px;margin-top:8px;font-size:14px" onclick="delMatch('${m.id}')">Delete match</button></div>`}).join("")}
+ teamMatches().slice().reverse().map(m=>{const t=totals(m);return `<div class="card"><h2>vs ${esc(m.opp)} <span class="small">${esc(m.date)} · ${m.past?"entered after":m.done?"final":"in progress"}</span></h2>${m.past?`<button style="min-height:40px;font-size:14px;margin-bottom:6px" onclick="openPast('${m.id}')">✎ Edit match</button>`:m.done?`<button style="min-height:40px;font-size:14px;margin-bottom:6px" onclick="adjOpen=adjOpen==='${m.id}'?false:'${m.id}';render()">✎ Edit score</button>`:""}<div class="qbar">${t.us} – ${t.them}</div>${!m.past&&m.done?vAdj(m.id)+fixList(m):""}<p class="small">${lightningRounds([m]).map(x=>`Lightning R${x.round}: <b>${x.correct}/5</b> (${x.players.map(id=>esc(nm(id))).join(", ")})`).join("<br>")||"No complete lightning rounds."}</p>${statTable(pstats(m.events),[m])}<details style="margin-top:8px"><summary class="small">Categories this match</summary>${catTable(m.events)}</details><details style="margin-top:8px"><summary class="small">Attendance (${teamRoster().filter(p=>attOf(m,p.id)==="P").length} present) – tap to edit</summary>${teamRoster().map(p=>`<div class="li"><span>${esc(p.name)}${m.travel.includes(p.id)?' <span class="small">(in room)</span>':!m.past&&attOf(m,p.id)==="P"?' <span class="small">(sat out)</span>':""}</span>${attBtns(attOf(m,p.id),`setMatchAtt('${m.id}','${p.id}',X)`)}</div>`).join("")}</details><button class="bad" style="min-height:40px;margin-top:8px;font-size:14px" onclick="delMatch('${m.id}')">Delete match</button></div>`}).join("")}
 // ---- past match entry. The form (m.pastForm) is kept so the match can be edited; events are rebuilt from it on save:
 // per player/round correct (usC +2) and wrong buzzes (usW), optional categories, lightning x/5, plus one score
 // adjustment so the totals equal the final scores entered.
@@ -274,7 +295,7 @@ function savePast(){if(!pf.opp.trim())return alert("Enter the opponent.");if(pf.
  const i=S.matches.findIndex(x=>x.id===m.id);if(i>=0)S.matches[i]=m;else S.matches.push(m);S.team=m.team;pf=null;tab="stats";save();render()}
 function delMatch(id){if(confirm("Delete this match and its stats?")){S.matches=S.matches.filter(m=>m.id!==id);Object.keys(S.curBy).forEach(k=>{if(S.curBy[k]===id)S.curBy[k]=null});save();render()}}
 function exp(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download=`league-coach-backup-${new Date().toLocaleDateString("en-CA")}.json`;a.click();S.lastBackup=new Date().toISOString();save();render()}
-function imp(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.roster)||!Array.isArray(d.matches))throw 0;if(confirm(`Replace everything with this backup (${d.roster.length} students, ${d.matches.length} matches, ${(d.practices||[]).length} practices)?`)){S=d;S.practices??=[];S.schedule??=[];S.team??="V";S.curBy??={V:S.cur||null,JV:null};delete S.cur;S.roster.forEach(p=>p.team??="V");S.matches.forEach(m=>m.team??="V");save();render()}}catch{alert("That file isn't a League Coach backup.")}inp.value=""})}
+function imp(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.roster)||!Array.isArray(d.matches))throw 0;if(confirm(`Replace everything with this backup (${d.roster.length} students, ${d.matches.length} matches, ${(d.practices||[]).length} practices)?`)){S=d;S.practices??=[];S.schedule??=[];S.dayAtt??={};S.team??="V";S.curBy??={V:S.cur||null,JV:null};delete S.cur;S.roster.forEach(p=>p.team??="V");S.matches.forEach(m=>m.team??="V");save();render()}}catch{alert("That file isn't a League Coach backup.")}inp.value=""})}
 // ================= practices =================
 const teamPractices=t=>S.practices.filter(p=>p.team===(t||S.team)).sort((a,b)=>a.date<b.date?1:-1);
 function practiceStats(t){const ps=teamPractices(t),o={};ps.forEach(pr=>{Object.keys(pr.att||{}).forEach(id=>{const x=o[id]??={n:0,att:0,c:0,w:0};x.n++;if(pr.att[id]==="P"){x.att++;const q=pr.st?.[id];if(q){x.c+=q.c||0;x.w+=q.w||0}}})});return o}
@@ -311,6 +332,7 @@ function vHome(){const card=t=>{const sm=teamSummary(t),sr=seasonRank(t),top=sr.
   return `<div class="card teamCard ${S.team===t?"active":""}" onclick="if(!event.target.closest('button'))setTeam('${t}')"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>${TEAMS[t]}</h2><b style="font-size:22px">${sm.w}–${sm.l}${sm.tie?"–"+sm.tie:""}</b></div>
   <div class="small">${sm.last?`Last: ${lt.us>lt.them?"W":lt.us<lt.them?"L":"T"} ${lt.us}–${lt.them} vs ${esc(sm.last.opp)} (${fmtDate(sm.last.date)})`:"No matches yet"} · Practice attendance: ${sm.patt==null?"–":sm.patt+"%"} (${sm.np} practices)</div>
   ${top.length?`<div style="margin-top:8px">${top.map((id,i)=>{const p=S.roster.find(x=>x.id===id);return `<div class="rankRow"><span class="rk">${i+1}</span><span class="rn">${esc(p.name)} <span class="small">${p.grade?"Gr "+p.grade:""}</span></span><span class="bar"><i style="width:${Math.max(4,sr.score[id]/mx*100)}%"></i></span><span class="rv">${sr.info[id].avg!=null?sr.info[id].avg.toFixed(1):"–"}</span></div>`}).join("")}<div class="small" style="text-align:right">avg pts / round</div></div>`:'<p class="small">Rankings appear after the first match or practice.</p>'}
+  ${(()=>{const d=todayKey(),r=dayAtt(d,t),n=S.roster.filter(p=>p.team===t).length,pr=presentIds(d,t).length;return `<div class="small" style="margin-top:8px">Today's attendance: ${r.taken?`<b>${pr} present</b>${n-pr?`, ${n-pr} absent`:""} ✅`:"not taken yet"}</div>`})()}
   <div class="grid2" style="margin-top:10px"><button class="pri" onclick="setTeam('${t}');tab='match';render()">▶ Start match</button><button onclick="S.team='${t}';openPractice()">📝 Log practice</button><button onclick="S.team='${t}';openPast()">＋ Past match</button><button onclick="setTeam('${t}');tab='reports';render()">🖨 Reports</button></div></div>`};
  return `${vEventCard()}${card("V")}${card("JV")}<div class="card"><h2>Backup</h2>${backupCard()}</div><p class="small">${BLEND_TEXT}</p>`}
 function backupCard(){const lb=S.lastBackup?new Date(S.lastBackup):null,days=lb?Math.floor((Date.now()-lb)/864e5):null;
