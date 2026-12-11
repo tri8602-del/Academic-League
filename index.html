@@ -49,13 +49,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:7px 4px;t
 details .li{flex-wrap:wrap;gap:6px}details .li>span:first-child{flex:1 0 100%}.step input{width:56px}
 .slot{border-top:1px solid #eef;padding:8px 0}.slotHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.slotHead .small{flex:1}.slotHead button{min-height:40px;padding:6px 10px;font-size:14px}.slotHead button:disabled{opacity:.35}.slotRow{margin-top:6px;align-items:center}.slotRow select,.slotRow input{min-height:42px;font-size:14px;padding:6px}
 .todayCard{border:2px solid #ffd24a}.tslot{border-top:1px solid #eef;padding:8px 6px;border-radius:8px}.tslot.now{background:#e7f8ee}.tslot.next{background:#eef4ff}.tsHead{display:flex;gap:8px;align-items:center}.tsRow{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:14px}.tsRow span{flex:1}.tsRow button{min-height:42px;padding:6px 10px;font-size:14px}
-button:disabled{opacity:.35;cursor:default}button.pri .small,button.ok .small{color:#fff}.tqSec{margin-bottom:10px}.tqSec.off{opacity:.45}.tqH{font-size:14px;font-weight:700;color:#5b6678;margin:0 0 6px}.tqP{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqP button,.tqR button,.tqS button{min-height:54px;font-size:16px}.tqR,.tqS{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqS3{grid-template-columns:1fr 1fr 1fr}.tqS3 button{font-size:14px;padding:8px 4px}.chip.opp,.tqP .opp{background:#7a4cc2;color:#fff}.chip.on.opp{outline:3px solid #1f6feb}.tqSel{outline:3px solid #1f6feb}.warn{background:#fff3d6;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
+button:disabled{opacity:.35;cursor:default}button.pri .small,button.ok .small{color:#fff}.tqSec{margin-bottom:10px}.tqSec.off{opacity:.45}.tqH{font-size:14px;font-weight:700;color:#5b6678;margin:0 0 6px}.tqP{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqP button,.tqR button,.tqS button{min-height:54px;font-size:16px}.tqR,.tqS{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tqS3{grid-template-columns:1fr 1fr 1fr}.tqS3 button{font-size:14px;padding:8px 4px}.chip.opp,.tqP .opp{background:#7a4cc2;color:#fff}.chip.on.opp{outline:3px solid #1f6feb}.tqSel{outline:3px solid #1f6feb}.trialBar{background:#b45309;color:#fff;font-weight:700;text-align:center;padding:8px 10px;font-size:15px}.trialBar button{min-height:36px;padding:4px 10px;font-size:14px;margin-left:8px;background:#fff;color:#b45309}.warn{background:#fff3d6;border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0}
 .report{background:#fff;border-radius:14px;padding:16px;font-size:14px}.rhead{border-bottom:2px solid #1f3a5f;margin-bottom:10px}.rhead h1{font-size:20px;margin:0}.rhead div{color:#5b6678;font-size:12px}.report h2{font-size:16px;margin:14px 0 6px}.rt{font-size:13px}.rt td{white-space:nowrap}.rt th{background:#eef2f8}
 nav button{font-size:12px}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff;padding:0}main{padding:0;max-width:none}.report{border-radius:0;padding:0}.rt tr{break-inside:avoid}}
 </style></head><body>
 <header><div style="display:flex;align-items:center;gap:8px"><h1 id="title" style="flex:1">League Coach</h1><div id="teamSw" class="teamSw"></div></div></header>
-<main id="app"></main>
+<div id="trialBar"></div><main id="app"></main>
 <nav id="nav"></nav>
 <script>
 const KEY="tcalCoachV1";
@@ -72,11 +72,11 @@ const normCat=c=>c==="ELA"||c==="Literature"?"ELA/Literature":c==="History"?"His
 let tq=null; // current toss-up form (see tqNew)
 S.practices??=[];S.schedule??=[];S.dayAtt??={}; // dayAtt = daily attendance (older data has none); practices / event-day schedule (added later; older data simply has none)
 let tab="home",prf=null,rep=null,draft=null,subPick=null,adjOpen=false,pf=null;
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const save=()=>{if(trialOn)return trialSave();localStorage.setItem(KEY,JSON.stringify(S))};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nm=id=>(S.roster.find(p=>p.id===id)||{name:"(removed)"}).name;
-const M=()=>S.matches.find(m=>m.id===S.curBy[S.team]);
+const M=()=>trialOn?TR.m:S.matches.find(m=>m.id===S.curBy[S.team]);
 const $=s=>document.querySelector(s);
 // ---- scoring ----
 // Lightning counts 2 per correct, also for questions saved at 1 point in v2 (saved data is not rewritten).
@@ -143,21 +143,22 @@ function setGrade(id,v){const p=S.roster.find(x=>x.id===id);if(v)p.grade=+v;else
 const gradeOf=id=>+(S.roster.find(p=>p.id===id)?.grade)||0;
 function ren(id){const p=S.roster.find(x=>x.id===id);const v=prompt("Name",p.name);if(v&&v.trim()){p.name=v.trim();save();render()}}
 function del(id){if(confirm(`Remove ${nm(id)} from the roster? (Past stats are kept.)`)){S.roster=S.roster.filter(p=>p.id!==id);save();render()}}
-function vMatch(){const m=M();
+function vMatch(setupOnly){if(trialOn&&!setupOnly){const m=TR.m;if(!m)return vTrialSetup();if(m.done)return vTrialSummary(m)}
+ const m=M();
  if(m&&!m.done){if(m.stage==="lineup")return vLineup(m);if(m.stage==="sub")return vSub(m);return vLive(m)}
  if(pf)return vPast();
  draft??={opp:"",date:todayKey(),out:[]};draft.out??=[];
  const ros=teamRoster(),pres=presentIds(draft.date,S.team),over=pres.length>ROOM_N,need=Math.max(0,pres.length-ROOM_N),rec=dayAtt(draft.date,S.team),outN=draft.out.length;
- return `<button class="full" style="margin-bottom:12px;background:#fff3d6" onclick="openPast()">＋ Add a past match (enter results after the fact)</button><div class="card"><h2>New match</h2><input id="opp" placeholder="Opponent" value="${esc(draft.opp)}" oninput="draft.opp=this.value"><div style="height:8px"></div><input id="dt" type="date" value="${draft.date}" onchange="draft.date=this.value||todayKey();draft.out=[];render()"></div>
- <div class="card"><h2>${TEAMS[S.team]} attendance – ${esc(fmtDate(draft.date))} <span class="small">(${pres.length} present)</span></h2><p class="small">Take it once for the whole day – every match today uses it. Everyone starts Present. Tap Absent for anyone who isn't here.${rec.taken?"":" (Not confirmed yet – tap the green button when it's right.)"}</p>${ros.map(p=>`<div class="li"><span>${esc(p.name)}</span>${attBtns(rec.att[p.id]||"P",`setDayAtt('${p.id}',X)`)}</div>`).join("")||'<p class="small">Add students on the Roster tab first.</p>'}${rec.taken?`<p class="small" style="margin:8px 0 0">✅ Attendance saved for ${esc(fmtDate(draft.date))}.</p>`:`<button class="ok full" style="margin-top:8px" onclick="confirmDayAtt()">✔ Attendance is right</button>`}</div>
+ return (trialOn?"":`<button class="full" style="margin-bottom:12px;background:#fff3d6" onclick="openPast()">＋ Add a past match (enter results after the fact)</button><button class="full" style="margin-bottom:12px;background:#fde8d0" onclick="startTrial()">🧪 Trial match (practice run) – ${TEAMS[S.team]}</button>${TR&&TR.team!==S.team?`<button class="full" style="margin-bottom:12px" onclick="resumeTrial()">↩ Resume the ${TEAMS[TR.team]} trial</button>`:""}`)+`<div class="card"><h2>New match</h2><input id="opp" placeholder="Opponent" value="${esc(draft.opp)}" oninput="draft.opp=this.value"><div style="height:8px"></div><input id="dt" type="date" value="${draft.date}" onchange="draft.date=this.value||todayKey();draft.out=[];render()"></div>
+ <div class="card"><h2>${TEAMS[S.team]} attendance – ${esc(fmtDate(draft.date))} <span class="small">(${pres.length} present)</span></h2><p class="small">${trialOn?"Trial attendance: only for this trial. It is NOT saved as today's attendance.":"Take it once for the whole day – every match today uses it."} Everyone starts Present. Tap Absent for anyone who isn't here.${rec.taken?"":" (Not confirmed yet – tap the green button when it's right.)"}</p>${ros.map(p=>`<div class="li"><span>${esc(p.name)}</span>${attBtns(rec.att[p.id]||"P",`setDayAtt('${p.id}',X)`)}</div>`).join("")||'<p class="small">Add students on the Roster tab first.</p>'}${rec.taken&&!trialOn?`<p class="small" style="margin:8px 0 0">✅ Attendance saved for ${esc(fmtDate(draft.date))}.</p>`:`<button class="ok full" style="margin-top:8px" onclick="confirmDayAtt()">✔ Attendance is right</button>`}</div>
  <div class="card"><h2>Who's in the room?</h2>${!pres.length?'<p class="small">No one is marked present yet.</p>':!over?`<p style="margin:0"><b>${pres.length} present</b> – ${pres.length===1?"they are":"everyone is"} in the room. Nothing to pick.</p>`:`<p class="small">${pres.length} present, but only ${ROOM_N} can be in the room. Tap the ${need} who <b>sit out</b> this match (they stay marked Present for the day).</p><div class="chips">${pres.map(id=>{const on=draft.out.includes(id);return `<button class="chip ${on?"on":""}" onclick="tgOut('${id}')">${on?"🪑 ":""}${esc(nm(id))}${on?" (sits out)":""}</button>`}).join("")}</div><p class="${outN===need?"small":"warn"}" style="margin-top:8px">Sitting out: ${outN} of ${need} · In the room: ${pres.length-outN}${outN===need?" ✓":` (should be ${ROOM_N})`}</p>`}</div>
- <button class="pri full" onclick="startMatch()">Start match</button>`}
+ <button class="pri full" onclick="startMatch()">${trialOn?"Start trial match":"Start match"}</button>`}
 // Attendance per match: m.attendance = {studentId:"P"|"A"}. Older matches have none: the in-room 8 count as present, others unmarked.
 const attBtns=(v,fn)=>`<span class="att"><button class="${v==="P"?"ok":""}" onclick="${fn.replace("X","'P'")}">Present</button><button class="${v==="A"?"bad":""}" onclick="${fn.replace("X","'A'")}">Absent</button></span>`;
 // ---- Daily attendance: S.dayAtt[date][team] = {taken, att:{studentId:"P"|"A"}}. Taken once per team per day; every match that day uses it.
 const ROOM_N=8;
-function dayAtt(date,t){const r=S.dayAtt[date]?.[t];if(r)return r;const m=S.matches.filter(x=>(x.team||"V")===t&&x.date===date&&x.attendance&&!x.past).pop();return m?{taken:true,att:{...m.attendance}}:{taken:false,att:{}}}
-function dayEdit(date,t){S.dayAtt[date]??={};return S.dayAtt[date][t]??=dayAtt(date,t)}
+function dayAtt(date,t){if(trialOn)return trialAtt(date,t);const r=S.dayAtt[date]?.[t];if(r)return r;const m=S.matches.filter(x=>(x.team||"V")===t&&x.date===date&&x.attendance&&!x.past).pop();return m?{taken:true,att:{...m.attendance}}:{taken:false,att:{}}}
+function dayEdit(date,t){if(trialOn)return trialAttEdit(date,t);S.dayAtt[date]??={};return S.dayAtt[date][t]??=dayAtt(date,t)}
 const presentIds=(date,t)=>{const r=dayAtt(date,t);return S.roster.filter(p=>p.team===t&&r.att[p.id]!=="A").map(p=>p.id)};
 function setDayAtt(id,v){const r=dayEdit(draft.date,S.team);r.att[id]=v;r.taken=true;if(v==="A")draft.out=draft.out.filter(x=>x!==id);save();render()}
 function confirmDayAtt(){dayEdit(draft.date,S.team).taken=true;save();render()}
@@ -166,12 +167,12 @@ function attOf(m,id){const a=m.attendance?.[id];if(a)return a;return m.travel.in
 function setMatchAtt(mid,id,v){const m=S.matches.find(x=>x.id===mid);if(v==="A"&&m.travel.includes(id))return alert(`${nm(id)} was in the room for this match, so they can't be marked absent.`);m.attendance??={};m.attendance[id]=v;if(m.pastForm)m.pastForm.att[id]=v;save();render()}
 function attTable(){const ms=teamMatches(),n=ms.length;if(!n)return "";const rows=teamRoster().map(p=>{const att=ms.filter(m=>attOf(m,p.id)==="P").length,ab=ms.filter(m=>attOf(m,p.id)==="A").length;return `<tr><td>${esc(p.name)}</td><td><b>${att}/${n}</b></td><td>${ab||""}</td></tr>`}).join("");
  return `<div class="card"><h2>Attendance – season</h2><p class="small">Matches attended out of ${TEAMS[S.team]} matches. Absences don't affect accuracy.</p><table><tr><th>Player</th><th>Attended</th><th>Absent</th></tr>${rows}</table></div>`}
-function startMatch(){if(!draft.opp.trim())return alert("Enter the opponent.");
+function startMatch(){if(trialOn&&!draft.opp.trim())draft.opp="Trial opponent";if(!draft.opp.trim())return alert("Enter the opponent.");
  const pres=presentIds(draft.date,S.team);if(!pres.length)return alert("No one is marked present. Take attendance first.");
  const out=pres.length>ROOM_N?draft.out.filter(id=>pres.includes(id)):[],room=pres.filter(id=>!out.includes(id));
  if(pres.length>ROOM_N&&room.length!==ROOM_N&&!confirm(`${room.length} in the room selected (usually ${ROOM_N}). Continue?`))return;
  const rec=dayEdit(draft.date,S.team);rec.taken=true;const attendance={};teamRoster().forEach(p=>attendance[p.id]=rec.att[p.id]||"P");
- const m={id:uid(),opp:draft.opp.trim(),date:draft.date,attendance,travel:room,sitOut:out,lineups:[[],[]],round:1,q:1,stage:"lineup",events:[],done:false};m.team=S.team;S.matches.push(m);S.curBy[S.team]=m.id;draft=null;subPick=null;save();render()}
+ const m={id:uid(),opp:draft.opp.trim(),date:draft.date,attendance,travel:room,sitOut:out,lineups:[[],[]],round:1,q:1,stage:"lineup",events:[],done:false};m.team=S.team;if(trialOn){m.trial=true;TR.m=m}else{S.matches.push(m);S.curBy[S.team]=m.id}draft=null;subPick=null;save();render()}
 // Round 1 lineup: coach picks the 4 competing from those in the room (the hint is only a suggestion).
 function vLineup(m){const need=Math.min(4,m.travel.length);subPick??=[];const sug=suggestion(m);
  return `<div class="score"><div>Us<b>0</b></div><div>${esc(m.opp)}<b>0</b></div></div><div class="qbar">Round 1 · Who is competing?</div>
@@ -180,7 +181,7 @@ function vLineup(m){const need=Math.min(4,m.travel.length);subPick??=[];const su
  <p class="small" style="margin-top:8px">★ = hint from the season ranking. You choose.</p><div class="row"><button onclick="subPick=[...suggestion(M())];render()">Use suggestion</button><button onclick="subPick=[];render()">Clear</button></div></div>
  <button class="pri full" onclick="startR1()">Start Round 1 (${subPick.length}/${need})</button><div style="height:8px"></div><button class="full" onclick="cancelNewMatch()">← Back (cancel this match)</button>`}
 function startR1(){const m=M(),need=Math.min(4,m.travel.length);if(subPick.length!==need)return alert(`Pick ${need} players for Round 1.`);m.lineups[0]=[...subPick];m.stage="live";subPick=null;save();render()}
-function cancelNewMatch(){const m=M();if(!confirm("Cancel this match and go back to setup? Nothing has been scored."))return;S.matches=S.matches.filter(x=>x.id!==m.id);S.curBy[S.team]=null;subPick=null;save();render()}
+function cancelNewMatch(){const m=M();if(!confirm("Cancel this match and go back to setup? Nothing has been scored."))return;if(trialOn)TR.m=null;else{S.matches=S.matches.filter(x=>x.id!==m.id);S.curBy[S.team]=null}subPick=null;save();render()}
 // Lightning: all in-room players may play. At Q16 the coach confirms who is in (default: all in the room).
 let lightPick=null;
 function vLightPick(m){lightPick??=[...(m.lightLineups?.[m.round-1]||m.travel)];const t=totals(m);
@@ -232,7 +233,7 @@ function vLive(m){if(m.q>15&&(!m.lightLineups?.[m.round-1]||m.lightEdit))return 
  return `<div class="score"><div>Us<b>${t.us}</b></div><div>${esc(m.opp)}<b>${t.them}</b></div></div>
  <div class="qbar">Round ${m.round} of 2 · ${lightning?"⚡ Lightning Q16–20 (2 pts each)":`Q${m.q} of 20 · Toss-up (2 pts · steal 1 conference / 2 buzz in)`}</div>
  ${lightning?vLightning(m,lu):vToss(m,lu)}
- <div class="row" style="margin-top:12px"><button onclick="undo()">↶ Undo last</button><button onclick="adjOpen=adjOpen===true?false:true;render()">± Adjust score</button><button class="mut" onclick="if(confirm('End this match now?')){M().done=true;M().stage='done';save();tab='stats';render()}">End match</button></div>
+ <div class="row" style="margin-top:12px"><button onclick="undo()">↶ Undo last</button><button onclick="adjOpen=adjOpen===true?false:true;render()">± Adjust score</button><button class="mut" onclick="if(confirm(trialOn?'End this trial now?':'End this match now?')){M().done=true;M().stage='done';save();if(!trialOn)tab='stats';render()}">End match</button></div>
  ${vAdj()}<div class="card" style="margin-top:12px"><div class="log">${m.events.slice().reverse().map(e=>e.code==="adj"?`R${e.round} ± adjust: us ${e.us>=0?"+":""}${e.us} / opp ${e.them>=0?"+":""}${e.them}${e.note?" – "+esc(e.note):""}`:`R${e.round} Q${e.q}: ${CODE_LABEL[e.code]||e.code}${e.st?(e.st==="buzz"?" (buzz in)":" (conference)"):""}${e.cat?" ["+esc(normCat(e.cat))+"]":""}${e.pid?" – "+esc(nm(e.pid)):""} (+${e.us}/+${e.them})`).join("<br>")||"No questions yet."}</div></div>`}
 // Rounds a player actually played (each match has 2; round 2 only once it has a lineup).
 function roundsPlayed(ms){const o={};ms.forEach(m=>[0,1].forEach(r=>{if(r===1&&!(m.round===2||m.done))return;(m.lineups?.[r]||[]).forEach(id=>o[id]=(o[id]||0)+1)}));return o}
@@ -392,8 +393,41 @@ function vEventCard(){const today=todayKey(),d=S.schedule.find(x=>x.date===today
  ${SLOTS.map(([k,a,b])=>{const sl=d.slots[k]||{},mark=cur&&cur[0]===k?"now":(!cur&&nxt&&nxt[0]===k)||(cur&&nxt&&nxt[0]===k)?"next":"";const ts=["V","JV"].filter(t=>sl[t]);
   return `<div class="tslot ${mark}"><div class="tsHead"><b>${k}</b> <span>${fmtT(a)}–${fmtT(b)}</span>${mark?`<span class="tag ${mark==="now"?"tin":""}" style="${mark==="next"?"background:#e3eeff;color:#1f3a5f":""}">${mark==="now"?"NOW":"NEXT"}</span>`:""}</div>
   ${ts.length?ts.map(t=>`<div class="tsRow"><span><b>${TEAMS[t]}</b> · ${esc(sl[t].room||"room ?")}${sl[t].opp?` · vs ${esc(sl[t].opp)}`:""}</span><button class="pri" onclick="startFromSlot('${t}',${esc(JSON.stringify(sl[t].opp||""))})">▶ Start this match</button></div>`).join(""):'<div class="small">Open – no match for us</div>'}</div>`}).join("")}</div>`}
-function render(){$("#teamSw").innerHTML=Object.entries(TEAMS).map(([k,l])=>`<button class="${S.team===k?"on":""}" onclick="setTeam('${k}')">${l}</button>`).join("");const m=M();$("#app").innerHTML=tab==="home"?vHome():tab==="roster"?vRoster():tab==="match"?vMatch():tab==="practice"?vPractice():tab==="reports"?vReports():tab==="schedule"?vSchedule():vStats();
- $("#nav").innerHTML=[["home","🏠 Home"],["roster","👥 Roster"],["match",m&&!m.done?"🔴 Live":"🏁 Match"],["practice","📝 Practice"],["stats","📊 Stats"]].map(([k,l])=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("")}
+// ================= trial match (practice run) =================
+// Kept apart from real data: saved under its own key, and while a trial screen is shown, save() writes only there.
+// History (suggestions, season stats) is READ from real data; nothing is written to it.
+const TRIAL_KEY="tcalCoachTrialV1";
+let TR=(()=>{try{return JSON.parse(localStorage.getItem(TRIAL_KEY)||"null")}catch{return null}})();
+let trialOn=false,realTab=null;
+function trialSave(){if(TR){TR.draft=draft;TR.subPick=subPick;TR.tq=tq;localStorage.setItem(TRIAL_KEY,JSON.stringify(TR))}else localStorage.removeItem(TRIAL_KEY)}
+// Trial attendance: starts as a copy of today's saved attendance (or all Present) and never writes back.
+function trialAtt(date,t){return TR?.att?.[date]||(real=>{return {taken:real.taken,att:{...real.att}}})((()=>{const was=trialOn;trialOn=false;const r=dayAtt(date,t);trialOn=was;return r})())}
+function trialAttEdit(date,t){TR.att??={};return TR.att[date]??=trialAtt(date,t)}
+const trialShowing=()=>!!TR&&tab==="match"&&S.team===TR.team;
+function startTrial(){if(TR){if(TR.team===S.team)return;return resumeTrial()}
+ const live=["V","JV"].filter(t=>{const m=S.matches.find(x=>x.id===S.curBy[t]);return m&&!m.done});
+ if(live.length&&!confirm(`Heads up: a REAL match is in progress (${live.map(t=>TEAMS[t]).join(" and ")}). The trial is separate and won't change it, but don't mix them up – the trial has an orange TRIAL banner. Start a trial anyway?`))return;
+ TR={team:S.team,m:null,att:{},draft:null};draft=null;subPick=null;tq=tqNew();pf=null;trialSave();tab="match";render();scrollTo(0,0)}
+function resumeTrial(){if(!TR)return;S.team=TR.team;tab="match";draft=TR.draft||null;subPick=TR.subPick||null;tq=TR.tq||tqNew();pf=null;render();scrollTo(0,0)}
+function discardTrial(msg){if(TR&&msg&&!confirm(msg))return;TR=null;trialSave();draft=null;subPick=null;tq=tqNew();lightPick=null;adjOpen=false;save();render();scrollTo(0,0)}
+function vTrialSetup(){return `<div class="card" style="border:2px solid #b45309"><h2>🧪 Trial match – ${TEAMS[S.team]}</h2><p class="small">A practice run of a live match. Nothing here is saved: no match, stats, rankings or attendance. Set it up just like a real match below.</p><button class="full" style="margin-top:4px" onclick="discardTrial('End this trial? Nothing from it is kept.')">✕ End trial</button></div>`+vMatch(true)}
+function vTrialSummary(m){const t=totals(m),st=pstats(m.events),lr=lightningRounds([m]);
+ return `<div class="card" style="border:2px solid #b45309"><h2>🧪 Trial finished – ${TEAMS[m.team||S.team]}</h2><div class="score" style="margin:8px 0"><div>Us<b>${t.us}</b></div><div>${esc(m.opp)}<b>${t.them}</b></div></div>
+ <p class="small">${m.travel.length} in the room.${m.sitOut?.length?` Sat out: ${m.sitOut.map(id=>esc(nm(id))).join(", ")}.`:""}</p>
+ ${[0,1].map(r=>`<p style="margin:4px 0"><b>Round ${r+1}:</b> ${(m.lineups[r]||[]).map(id=>esc(nm(id))).join(", ")||"–"}</p>`).join("")}
+ ${lr.length?`<p class="small">${lr.map(x=>`Lightning R${x.round}: <b>${x.correct}/5</b>`).join(" · ")}</p>`:""}
+ ${statTable(st,[m])}
+ <p class="warn">This was only a trial. Nothing here is saved to matches, stats, rankings or attendance.</p>
+ <button class="pri full" onclick="discardTrial()">Done (discard trial)</button></div>`}
+function trialBanner(){const el=$("#trialBar");if(!TR){el.innerHTML="";return}
+ if(trialOn)el.innerHTML=`<div class="trialBar">🧪 TRIAL MATCH – practice run, nothing is saved${TR.m&&TR.m.done?"":`<button onclick="discardTrial('End this trial now? Nothing from it is kept.')">✕ End trial</button>`}</div>`;
+ else el.innerHTML=`<div class="trialBar" style="background:#92400e">🧪 A ${TEAMS[TR.team]} trial is in progress (not saved)<button onclick="resumeTrial()">Resume trial</button><button onclick="discardTrial('Discard the trial?')">✕ Discard</button></div>`}
+function render(){trialOn=trialShowing();
+ $("#teamSw").innerHTML=Object.entries(TEAMS).map(([k,l])=>`<button class="${S.team===k?"on":""}" onclick="setTeam('${k}')">${l}</button>`).join("");const m=M();$("#app").innerHTML=tab==="home"?vHome():tab==="roster"?vRoster():tab==="match"?vMatch():tab==="practice"?vPractice():tab==="reports"?vReports():tab==="schedule"?vSchedule():vStats();
+ trialBanner();
+ $("#nav").innerHTML=[["home","🏠 Home"],["roster","👥 Roster"],["match",m&&!m.done?(trialOn?"🧪 Trial":"🔴 Live"):"🏁 Match"],["practice","📝 Practice"],["stats","📊 Stats"]].map(([k,l])=>`<button class="${tab===k?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("");
+ if(trialOn)trialSave()}
+if(TR&&TEAMS[TR.team]){S.team=TR.team;tab="match";draft=TR.draft||null;subPick=TR.subPick||null;tq=TR.tq||tqNew()}
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>
